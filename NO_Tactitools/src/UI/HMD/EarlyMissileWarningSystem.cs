@@ -407,10 +407,16 @@ public class EMWSComponent {
     private static void UpdateMissileWarningSystem() {
         var aircraft = GameBindings.Player.Aircraft.GetAircraft();
         var mws = aircraft != null ? aircraft.GetMissileWarningSystem() : null;
-        if (mws != null && mws != missileWarningSystem) {
+        if (mws == missileWarningSystem) return;
+        // Remove only our callbacks when leaving an aircraft (including no cockpit).
+        if (!ReferenceEquals(missileWarningSystem, null)) {
+            missileWarningSystem.onMissileWarning -= OnMissileWarning;
+            missileWarningSystem.offMissileWarning -= OffMissileWarning;
+        }
+        missileWarningSystem = mws;
+        if (mws != null) {
             mws.onMissileWarning += OnMissileWarning;
             mws.offMissileWarning += OffMissileWarning;
-            missileWarningSystem = mws;
         }
     }
 
@@ -451,6 +457,8 @@ public class EMWSComponent {
     }
 
     private static void UpdateThreatItems() {
+        toRemove.Clear();
+        try {
         var aircraft = GameBindings.Player.Aircraft.GetAircraft();
         if (aircraft == null)
             return;
@@ -505,9 +513,11 @@ public class EMWSComponent {
                 threatItemData.Active = false;
             }
         }
+        } finally { toRemove.Clear(); }
     }
 
     private static void DestroyThreatItems() {
+        toRemove.Clear();
         foreach (var threatItemData in threatItems.Values) {
             var threatItem = threatItemData.threatItem;
             if (threatItem != null)
