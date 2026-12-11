@@ -106,6 +106,7 @@ public class HMDTargetListComponent {
     [HarmonyPatch(typeof(CombatHUD), "LateUpdate")]
     class OnCombatHUDLateUpdate {
         static void Postfix(CombatHUD __instance) {
+            using var ordering = NO_Tactitools.Core.StableSiblingOrder.Begin();
             if (combatHUD != __instance) {
                 combatHUD = __instance;
 
@@ -309,7 +310,7 @@ public class HMDTargetListComponent {
                         break;
 
                     PopulateLabelData(targetLabelData, target);
-                    targetLabelData.label.GetRectTransform().SetAsFirstSibling();
+                    NO_Tactitools.Core.StableSiblingOrder.Move(targetLabelData.label.GetRectTransform(), true);
                 }
 
                 if (ShowMissileTargets) {
@@ -325,7 +326,7 @@ public class HMDTargetListComponent {
                         var spacerLabelData = GetOrCreateLabelData();
                         if (spacerLabelData != null) {
                             spacerLabelData.label.SetText("---MISSILE TARGETS---");
-                            spacerLabelData.label.GetRectTransform().SetAsLastSibling();
+                            NO_Tactitools.Core.StableSiblingOrder.Move(spacerLabelData.label.GetRectTransform(), false);
                             spacerLabelData.label.SetColor(MissileTargetsLabelColor);
                             spacerLabelData.color = MissileTargetsLabelColor;
                             spacerLabelData.target = null;
@@ -339,7 +340,7 @@ public class HMDTargetListComponent {
                                 if (missileTargetLabelData == null)
                                     break;
                                 PopulateLabelData(missileTargetLabelData, missileTarget, missileDatum);
-                                missileTargetLabelData.label.GetRectTransform().SetAsLastSibling();
+                                NO_Tactitools.Core.StableSiblingOrder.Move(missileTargetLabelData.label.GetRectTransform(), false);
                             }
                         }
                     }
