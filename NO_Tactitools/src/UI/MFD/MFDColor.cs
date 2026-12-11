@@ -65,7 +65,14 @@ public static class MFDColorComponent {
 
     static class DisplayEngine {
         private static Dictionary<Image, Color> originalImagesColors = [];
+        private static readonly List<Image> retiredImages = new ();
         public static void Init() {
+            retiredImages.Clear();
+            foreach (var image in originalImagesColors.Keys)
+                if (image == null) retiredImages.Add(image);
+            foreach (var image in retiredImages) originalImagesColors.Remove(image);
+            retiredImages.Clear();
+
             Plugin.Log("[MFD] Resetting MFD colors");
             // Now onto the original elements
             Transform tacScreenTransform = UIBindings.Game.GetTacScreenTransform();
