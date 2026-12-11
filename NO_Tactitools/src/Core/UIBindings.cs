@@ -704,13 +704,25 @@ public class UIBindings {
             }
         }
 
+        private static Aircraft tacScreenOwner;
+        private static float tacScreenRetryAt;
+
         public static TacScreen GetTacScreenComponent(bool silent = false) {
             try {
+                GameManager.GetLocalAircraft(out var aircraft);
+                if (aircraft != tacScreenOwner) {
+                    tacScreenOwner = aircraft;
+                    tacScreenRetryAt = 0;
+                }
+
                 if (_cachedTacScreen != null) {
                     return _cachedTacScreen;
                 }
 
                 else {
+                    var now = Time.realtimeSinceStartup;
+                    if (now < tacScreenRetryAt && tacScreenRetryAt - now <= 1f) return null;
+                    tacScreenRetryAt = now + 1f;
                     TacScreen tacScreenObject = null;
                     tacScreenObject = UnityEngine.Object.FindObjectOfType<TacScreen>();
                     if (tacScreenObject != null) {
