@@ -162,7 +162,11 @@ public class BankIndicatorComponent {
                     material: UIBindings.Game.GetFlightHUDFontMaterial(),
                     antialiased: true
                 );
-                line.GetRectTransform().transform.RotateAround(containerTransform.position, Vector3.forward, -i * visualScale);
+                float angle = -i * visualScale;
+                Quaternion rotation = Quaternion.Euler(0, 0, angle);
+                var tick = line.GetRectTransform();
+                tick.localPosition = rotation * new Vector3(0, -radius + (isBigIncrement ? 5f : 2.5f), 0);
+                tick.localRotation = Quaternion.Euler(0, 0, -90f + angle);
                 increments.Add(line);
             }
         }
@@ -171,8 +175,12 @@ public class BankIndicatorComponent {
             if (containerObject == null) return;
             float clampedBankAngle = Mathf.Clamp(currentBankAngle, -InternalState.maxBankAngle, InternalState.maxBankAngle);
             float visualScale = 45f / InternalState.maxBankAngle;
-            // we first reset the need to 0 rotation, then we rotate it around the center in the opposite direction of the clamped bank angle so that it stays fixed with the horizon
-            needle.rectTransform.transform.RotateAround(containerTransform.position, Vector3.forward, -needle.rectTransform.transform.rotation.eulerAngles.z - (clampedBankAngle * visualScale) + containerTransform.rotation.eulerAngles.z);
+            // Derive an absolute parent-local pose; world-space rotation accumulates
+            // drift when a collimated cockpit HUD rotates with the aircraft.
+            Quaternion pointerRotation = Quaternion.Euler(0, 0, -clampedBankAngle * visualScale);
+            needle.rectTransform.localPosition = pointerRotation * new Vector3(0, -80, 0);
+            needle.rectTransform.localRotation = pointerRotation;
+
             
             if (bankLabel.GetGameObject().activeSelf) {
                 bankLabel.SetText($"{Mathf.RoundToInt(-currentBankAngle).ToString()}°");
