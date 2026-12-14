@@ -300,6 +300,8 @@ public class HMDTargetListComponent {
                     labelData.label.SetColor(labelData.color);
                 }
 
+                labelTransforms.Clear();
+
                 foreach (var target in targets) {
                     if (target == null)
                         continue;
@@ -309,7 +311,7 @@ public class HMDTargetListComponent {
                         break;
 
                     PopulateLabelData(targetLabelData, target);
-                    targetLabelData.label.GetRectTransform().SetAsFirstSibling();
+                    labelTransforms.Insert(0, targetLabelData.label.GetRectTransform());
                 }
 
                 if (ShowMissileTargets) {
@@ -325,7 +327,7 @@ public class HMDTargetListComponent {
                         var spacerLabelData = GetOrCreateLabelData();
                         if (spacerLabelData != null) {
                             spacerLabelData.label.SetText("---MISSILE TARGETS---");
-                            spacerLabelData.label.GetRectTransform().SetAsLastSibling();
+                            labelTransforms.Add(spacerLabelData.label.GetRectTransform());
                             spacerLabelData.label.SetColor(MissileTargetsLabelColor);
                             spacerLabelData.color = MissileTargetsLabelColor;
                             spacerLabelData.target = null;
@@ -339,7 +341,7 @@ public class HMDTargetListComponent {
                                 if (missileTargetLabelData == null)
                                     break;
                                 PopulateLabelData(missileTargetLabelData, missileTarget, missileDatum);
-                                missileTargetLabelData.label.GetRectTransform().SetAsLastSibling();
+                                labelTransforms.Add(missileTargetLabelData.label.GetRectTransform());
                             }
                         }
                     }
@@ -361,6 +363,13 @@ public class HMDTargetListComponent {
                     labelData.label.SetColor(color);
                 }
             }
+
+            int index = 0;
+            foreach (var transform in labelTransforms) {
+                if (index != transform.GetSiblingIndex())
+                    transform.SetSiblingIndex(index);
+                index++;
+            }
         }
     }
 
@@ -379,5 +388,6 @@ public class HMDTargetListComponent {
         public bool flashing = false;
     }
     private static List<LabelData> labelDatum = new ();
+    private static List<Transform> labelTransforms = new ();
     private static Dictionary<string, string> strings = new ();
 }

@@ -14,7 +14,7 @@ using NO_Tactitools.UI.MFD;
 using NO_Tactitools.UI.HUD;
 
 namespace NO_Tactitools.Core {
-    [BepInPlugin("com.yessidor.NO_Tactitools-plus", "NOTT-plus", "0.7.36.0")]
+    [BepInPlugin("com.yessidor.NO_Tactitools-plus", "NOTT-plus", "0.7.37.0")]
     public class Plugin : BaseUnityPlugin {
         public static Harmony harmony;
         public class Modifiers {
@@ -387,6 +387,8 @@ namespace NO_Tactitools.Core {
             public class MissileConfigData {
                 public ConfigEntry<string> SeekerTypes;
                 public ConfigEntry<float> Angle;
+                public ConfigEntry<float> ClosestApproach;
+                public ConfigEntry<bool> IgnoreZ;
                 public ConfigEntry<float> Distance;
                 public ConfigEntry<Color> ItemColor;
                 public ConfigEntry<bool> FlashMarker;
@@ -2783,10 +2785,28 @@ namespace NO_Tactitools.Core {
                         }));
                 missileConfigData.Angle = Config.Bind("EMWS",
                     $"EMWS - Entry {i} - Angle",
-                    30f,
+                    -1f,
                     new ConfigDescription(
-                        "Double angle between missile velocity vector and vector from missile to players' aircraft.",
-                        new AcceptableValueRange<float>(0f, 360f),
+                        "Twice the angle between missile velocity vector and vector from missile to players' aircraft, in degrees. Set to negative value to disable this check.",
+                        new AcceptableValueRange<float>(-1f, 90f),
+                        new ConfigurationManagerAttributes {
+                            Order = order--
+                        }));
+                missileConfigData.ClosestApproach = Config.Bind("EMWS",
+                    $"EMWS - Entry {i} - Closest Approach",
+                    0.2f,
+                    new ConfigDescription(
+                        "Shortest distance between missile and players' aircraft paths, in 'EMWS - Distance Unit' units. Set to negative value to disable this check.",
+                        null,
+                        new ConfigurationManagerAttributes {
+                            Order = order--
+                        }));
+                missileConfigData.IgnoreZ = Config.Bind("EMWS",
+                    $"EMWS - Entry {i} - Ignore Z",
+                    true,
+                    new ConfigDescription(
+                        "If true, checking for closest approach will be performed in horizontal plane.",
+                        null,
                         new ConfigurationManagerAttributes {
                             Order = order--
                         }));
@@ -2794,7 +2814,7 @@ namespace NO_Tactitools.Core {
                     $"EMWS - Entry {i} - Distance",
                     30f,
                     new ConfigDescription(
-                        "Max distance from missile to players' aircraft for missile to be considered. Set to negative value to disable distance check.",
+                        "Maximum distance from missile to players' aircraft, in 'EMWS - Distance Unit' units. Set to negative value to disable distance check.",
                         null,
                         new ConfigurationManagerAttributes {
                             Order = order--

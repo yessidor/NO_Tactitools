@@ -650,8 +650,10 @@ If `EMWS - Hide On Missile Warning` is enabled, missile warnings of possible inc
 Per-entry settings are the following:
 
  * `EMWS - Entry # - Seeker Types` specifies regex patterns of seeker types, separated by ';'. A pattern can be just a part or the whole of seeker name ("SARH", "ARH", "IR", etc.)
- * `EMWS - Entry # - Angle` sets doubled angle between missile velocity vector and direction from missile to players' aircraft. 
- * `EMWS - Entry # - Distance` sets maximal distance from missile to players' aircraft (set to negative value to disable this check).
+ * `EMWS - Entry # - Angle` sets twice the angle between missile velocity vector and direction from missile to players' aircraft, in degrees. Set to negative value to disable this check.
+ * `EMWS - Entry # - Distance` sets maximum distance from missile to players' aircraft, in `EMWS - Distance Unit` units. Set to negative value to disable this check.
+ * `EMWS - Entry # - Closest Approach` sets the shortest distance between missile and players' aircraft paths, in `EMWS - Distance Unit` units. Set to negative value to disable this check.
+ * `EMWS - Entry # - Ignore Z`: if true, checking for closest approach will be performed in horizontal plane.
  * `EMWS - Entry # - Item Color` color of missile info text, notch indicator and line, as well as the color of missile HMD marker.
  * `EMWS - Entry # - Flash Marker` will make missile HMD marker flash if enabled.
  * `EMWS - Entry # - Show Notch Line` will show notch line on the (mini)map if enabled.

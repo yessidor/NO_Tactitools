@@ -37,6 +37,8 @@ public class EMWSComponent {
 
                 bindings.Add(new BindingHelper.Binding (missileData.SeekerTypes, "Entries", missileConfigData.SeekerTypes));
                 bindings.Add(new BindingHelper.Binding (missileData, "Angle", missileConfigData.Angle));
+                bindings.Add(new BindingHelper.Binding (missileData, "ClosestApproach", missileConfigData.ClosestApproach));
+                bindings.Add(new BindingHelper.Binding (missileData, "IgnoreZ", missileConfigData.IgnoreZ));
                 bindings.Add(new BindingHelper.Binding (missileData, "Distance", missileConfigData.Distance));
                 bindings.Add(new BindingHelper.Binding (missileData, "ItemColor", missileConfigData.ItemColor));
                 bindings.Add(new BindingHelper.Binding (missileData, "FlashMarker", missileConfigData.FlashMarker));
@@ -65,7 +67,7 @@ public class EMWSComponent {
         set {
             field = value;
             foreach (var missileData in missileDatum)
-                missileData.distanceInMeters = GameBindings.Units.ConvertToMeters(missileData.Distance, value);
+                missileData.distance_m = GameBindings.Units.ConvertToMeters(missileData.Distance, value);
         }
     } = GameBindings.Units.DistanceUnits.m;
 
@@ -77,8 +79,10 @@ public class EMWSComponent {
 
     private class MissileData {
         public RegexEntries SeekerTypes = new ();
-        public float Angle { get; set { field = value; dotThreshold = Mathf.Cos(0.5f * value * Mathf.Deg2Rad); } } = 30f;
-        public float Distance { get; set { field = value; distanceInMeters = GameBindings.Units.ConvertToMeters(value, DistanceUnit); } } = 50000f;
+        public float Angle { get; set { field = value; dotThreshold = value < 0 ? -1f : Mathf.Cos(0.5f * value * Mathf.Deg2Rad); } } = 30f;
+        public float ClosestApproach { get; set { field = value; closestApproachThreshold_m2 = value < 0 ? -1f : (float)Math.Pow(GameBindings.Units.ConvertToMeters(value, DistanceUnit), 2f); } } = 10f;
+        public float Distance { get; set { field = value; distance_m = GameBindings.Units.ConvertToMeters(value, DistanceUnit); } } = 50000f;
+        public bool IgnoreZ = true;
 
         public Color ItemColor = Color.grey;
         public bool FlashMarker = true;
@@ -92,7 +96,8 @@ public class EMWSComponent {
         public float MapIconScale = 1f;
 
         public float dotThreshold = 0f;
-        public float distanceInMeters = 0f;
+        public float distance_m = 0f;
+        public float closestApproachThreshold_m2 = 0f;
     }
 
     private static List<MissileData> missileDatum = new ();
@@ -230,42 +235,50 @@ public class EMWSComponent {
 
             var color = missileData.ItemColor;
 
-            if (missileData.ShowText) {
-                if (!text.gameObject.activeSelf)
-                    text.gameObject.SetActive(true);
-                text.color = color;
-            }
-            else if (text.gameObject.activeSelf)
-                text.gameObject.SetActive(false);
-
-            if (missileData.ShowNotchIndicator) {
-                if (!notchIndicator.activeSelf) {
-                    notchIndicator.SetActive(true);
+            if (text != null && text.gameObject != null) {
+                if (missileData.ShowText) {
+                    if (!text.gameObject.activeSelf)
+                        text.gameObject.SetActive(true);
+                    text.color = color;
                 }
-                notchIndicatorBox.color = color;
-                notchIndicatorLabel.color = color;
+                else if (text.gameObject.activeSelf)
+                    text.gameObject.SetActive(false);
             }
-            else if (notchIndicator.activeSelf)
-                notchIndicator.SetActive(false);
 
-            if (missileData.ShowNotchLine) {
-                if (!notchLine.activeSelf)
-                    notchLine.SetActive(true);
-                notchLineImage.color = color;
-            }
-            else if (notchLine.activeSelf)
-                notchLine.SetActive(false);
-
-            if (missileData.ShowVectorLine) {
-                //assuming that if vector line was enabled, it was also aligned
-                if (!vectorLine.activeSelf) {
-                    vectorLine.SetActive(true);
-                    alignVectorLineInfo.Invoke(threatItem, null);
+            if (notchIndicator != null && notchIndicatorBox != null && notchIndicatorLabel != null) {
+                if (missileData.ShowNotchIndicator) {
+                    if (!notchIndicator.activeSelf) {
+                        notchIndicator.SetActive(true);
+                    }
+                    notchIndicatorBox.color = color;
+                    notchIndicatorLabel.color = color;
                 }
-                vectorLineImage.color = color;
+                else if (notchIndicator.activeSelf)
+                    notchIndicator.SetActive(false);
             }
-            else if (vectorLine.activeSelf)
-                vectorLine.SetActive(false);
+
+            if (notchLine != null) {
+                if (missileData.ShowNotchLine) {
+                    if (!notchLine.activeSelf)
+                        notchLine.SetActive(true);
+                    notchLineImage.color = color;
+                }
+                else if (notchLine.activeSelf)
+                    notchLine.SetActive(false);
+            }
+
+            if (vectorLine != null && vectorLineImage != null) {
+                if (missileData.ShowVectorLine) {
+                    //assuming that if vector line was enabled, it was also aligned
+                    if (!vectorLine.activeSelf) {
+                        vectorLine.SetActive(true);
+                        alignVectorLineInfo.Invoke(threatItem, null);
+                    }
+                    vectorLineImage.color = color;
+                }
+                else if (vectorLine.activeSelf)
+                    vectorLine.SetActive(false);
+            }
 
             var combatHUD = UIBindings.Game.GetCombatHUDComponent();
             if (hmdMarker == null && combatHUD.TryGetMarker((Unit)missile, out var marker)) {
@@ -407,10 +420,16 @@ public class EMWSComponent {
     private static void UpdateMissileWarningSystem() {
         var aircraft = GameBindings.Player.Aircraft.GetAircraft();
         var mws = aircraft != null ? aircraft.GetMissileWarningSystem() : null;
-        if (mws != null && mws != missileWarningSystem) {
-            mws.onMissileWarning += OnMissileWarning;
-            mws.offMissileWarning += OffMissileWarning;
-            missileWarningSystem = mws;
+        if (mws == missileWarningSystem) return;
+        // Remove only our callbacks when leaving an aircraft (including no cockpit).
+        if (missileWarningSystem != null) {
+            missileWarningSystem.onMissileWarning -= OnMissileWarning;
+            missileWarningSystem.offMissileWarning -= OffMissileWarning;
+        }
+        missileWarningSystem = mws;
+        if (missileWarningSystem != null) {
+            missileWarningSystem.onMissileWarning += OnMissileWarning;
+            missileWarningSystem.offMissileWarning += OffMissileWarning;
         }
     }
 
@@ -451,63 +470,100 @@ public class EMWSComponent {
     }
 
     private static void UpdateThreatItems() {
-        var aircraft = GameBindings.Player.Aircraft.GetAircraft();
-        if (aircraft == null)
-            return;
-        var hq = aircraft.NetworkHQ;
-        if (hq == null)
-            return;
+        toRemove.Clear();
+        try {
+            var aircraft = GameBindings.Player.Aircraft.GetAircraft();
+            if (aircraft == null)
+                return;
+            var hq = aircraft.NetworkHQ;
+            if (hq == null)
+                return;
 
-        if (aircraft != currentAircraft) {
-            currentAircraft = aircraft;
-            DestroyThreatItems();
-        }
-        else {
-            foreach ((var missile, var threatItemData) in threatItems) {
-                if (missile == null) {
+            if (aircraft != currentAircraft) {
+                currentAircraft = aircraft;
+                DestroyThreatItems();
+            }
+            else {
+                foreach ((var missile, var threatItemData) in threatItems) {
+                    if (missile == null) {
+                        threatItemData.Active = false;
+                        UnityEngine.Object.Destroy(threatItemData.threatItem.gameObject);
+                        toRemove.Add(missile);
+                    }
+                }
+                foreach (var missile in toRemove)
+                    threatItems.Remove(missile);
+            }
+
+            if (HideOnMissileWarning && missileWarningSystem.knownMissiles.Count > 0) {
+                foreach (var threatItemData in threatItems.Values)
                     threatItemData.Active = false;
-                    UnityEngine.Object.Destroy(threatItemData.threatItem.gameObject);
-                    toRemove.Add(missile);
+                return;
+            }
+
+            var aircraftGlobalPos = aircraft.GlobalPosition();
+            foreach ((var missile, var threatItemData) in threatItems) {
+                var shouldAnimate = false;
+                if (!threatItemData.MissileManagedByThreatList() && hq.TryGetKnownPosition(missile, out var missileGlobalPos)) {
+                    (var toAircraftNormalized, var toAircraftMagniture_m) = MathUtils.CalcNormalizedAndMagnitude(aircraftGlobalPos - missileGlobalPos);
+                    var distance_m = threatItemData.missileData.distance_m;
+                    if (distance_m > 0 && toAircraftMagniture_m < distance_m) {
+                        var dotThreshold = threatItemData.missileData.dotThreshold;
+                        var closestApproachThreshold_m2 = threatItemData.missileData.closestApproachThreshold_m2;
+                        if (dotThreshold > 0) {
+                            var missileVelocityNormalized = missile.rb.velocity.normalized;
+                            if (Vector3.Dot(toAircraftNormalized, missileVelocityNormalized) > dotThreshold)
+                                shouldAnimate |= true;
+                        }
+                        if (!shouldAnimate && closestApproachThreshold_m2 > 0) {
+                            /* Qa = Pa + Va*t, Qm = Pm + Vm*t, D = |Qa - Qm|
+                              Qax = Pax + Vax*t, ...
+                              D**2 = (Qax - Qmx)**2 + (Qay - Qmy)**2 + ... = (Pax - Pmx + (Vax - Vmx)*t)**2 + ... = (dPx + dVx*t)**2 + ... = 
+                              = dPx**2 + dPy**2 + dPz**2 + 2*(dPx*dVx + dPy*dVy + dPz*dVz)*t + (dVx**2 + dVy**2 + dVz**2)*t**2 = 
+                              = dot(dP, dP) + 2*dot(dP, dV)*t + dot(dV, dV)*t**2
+                              diff by t: E = 2*dot(dP, dV) + 2*dot(dV, dV)*t
+                              min D => E = 0 => 2*dot(dP, dV) + 2*dot(dV, dV)*t = 0 => t = -dot(dP, dV)/dot(dV, dV),
+                              so for t > 0 dot(dP, dV) < 0
+                              Calc t, if t > 0 calc D**2, calc D = sqrt(D**2), if D < threshold, animate */
+                            var deltaPos = aircraftGlobalPos - missileGlobalPos;
+                            var deltaVel = aircraft.rb.velocity - missile.rb.velocity;
+                            if (threatItemData.missileData.IgnoreZ) {
+                                deltaPos.z = 0;
+                                deltaVel.z = 0;
+                            }
+                            var deltaVelMagnitudeSquared = Vector3.Dot(deltaVel, deltaVel);
+                            if (deltaVelMagnitudeSquared > 1e-6) {
+                                var dotDeltaPosDeltaVel = Vector3.Dot(deltaPos, deltaVel);
+                                var t = -dotDeltaPosDeltaVel / deltaVelMagnitudeSquared;
+                                if (t > 0) {
+                                    var closestApproach_m2 = Vector3.Dot(deltaPos, deltaPos) + 2.0f*dotDeltaPosDeltaVel*t + deltaVelMagnitudeSquared*t*t;
+                                    if (closestApproach_m2 < closestApproachThreshold_m2)
+                                        shouldAnimate |= true;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (shouldAnimate) {
+                    if (!threatItemData.Active) {
+                        threatItemData.Active = true;
+                    }
+
+                    threatItemData.Animate();
+
+                }
+                else if (threatItemData.Active) {
+                    threatItemData.Active = false;
                 }
             }
-            foreach (var missile in toRemove)
-                threatItems.Remove(missile);
-        }
-
-        if (HideOnMissileWarning && missileWarningSystem.knownMissiles.Count > 0) {
-            foreach (var threatItemData in threatItems.Values)
-                threatItemData.Active = false;
-            return;
-        }
-
-        var aircraftGlobalPos = aircraft.GlobalPosition();
-        foreach ((var missile, var threatItemData) in threatItems) {
-            var shouldAnimate = false;
-            if (!threatItemData.MissileManagedByThreatList() && hq.TryGetKnownPosition(missile, out var missileGlobalPos)) {
-                (var toAircraftNormalized, var toAircraftMagniture) = MathUtils.CalcNormalizedAndMagnitude(aircraftGlobalPos - missileGlobalPos);
-                var distanceInMeters = threatItemData.missileData.distanceInMeters;
-                if (distanceInMeters > 0 && toAircraftMagniture < distanceInMeters) {
-                    var missileVelocityNormalized = missile.rb.velocity.normalized;
-                    if (Vector3.Dot(toAircraftNormalized, missileVelocityNormalized) > threatItemData.missileData.dotThreshold)
-                        shouldAnimate = true;
-                }
-            }
-
-            if (shouldAnimate) {
-                if (!threatItemData.Active) {
-                    threatItemData.Active = true;
-                }
-
-                threatItemData.Animate();
-
-            }
-            else if (threatItemData.Active) {
-                threatItemData.Active = false;
-            }
+        } finally {
+            toRemove.Clear();
         }
     }
 
     private static void DestroyThreatItems() {
+        toRemove.Clear();
         foreach (var threatItemData in threatItems.Values) {
             var threatItem = threatItemData.threatItem;
             if (threatItem != null)

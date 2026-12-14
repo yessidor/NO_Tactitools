@@ -6,6 +6,14 @@
 
 # Changelog
 
+## 0.7.37.0
+
+  * Early Missile Warning System (EMWS)
+    + added `Closest Approach` setting: warning will be shown if shortest distance between aircraft and missile trajectories is less than this value
+    + added `Ignore Z` setting: if true, check for closest approach will be performed in horizontal plane
+  * Various components
+    + optimizations (thx justyntemme)
+
 ## 0.7.36.0
 
   * Autopilot Menu

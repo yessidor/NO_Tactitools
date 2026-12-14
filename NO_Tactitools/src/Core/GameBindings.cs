@@ -210,6 +210,8 @@ public class GameBindings {
                     if (stationList == null)
                         return;
 
+                    Plugin.Log($"Countermeasures for: {GetPlatformName()}");
+
                     for (int i = 0; i < stationList.Count; i++) {
                         var station = stationList[i];
                         if (station == null)
@@ -224,9 +226,12 @@ public class GameBindings {
                                 var stationData = new StationData (station, i, name);
                                 _stationDataByType[firstCountermeasureType] = stationData;
                                 _stationDataByName[name] = stationData;
+                                Plugin.Log($"{i}: {name}");
                             }
                         }
                     }
+
+                    Plugin.Log($"End countermeasures for: {GetPlatformName()}");
                 }
 
                 private static StationData GetStationDataByType(Type type) {

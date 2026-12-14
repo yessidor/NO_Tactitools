@@ -106,17 +106,22 @@ public class MapTargetArrowsComponent {
         float a = 360f - mapImageTransform.localEulerAngles.z;
 
         foreach (var icon in iconLookup.Values) {
-            if (!arrows.TryGetValue(icon, out var arrow)) {
+            var isSelected = (bool)isSelectedInfo.GetValue(icon);
+            if (arrows.TryGetValue(icon, out var arrow)) {
+                if (!isSelected) {
+                    arrows.Remove(icon);
+                    if (arrow != null) UnityEngine.Object.Destroy(arrow.gameObject);
+                    continue;
+                }
+            }
+            else {
+                if (!isSelected)
+                    continue;
                 arrow = GameObject.Instantiate(targetArrowCache.GetValue(combatHUD), dynamicMap.iconLayer.transform);
                 arrows[icon] = arrow;
                 arrow.color = SelectedColor;
                 arrow.raycastTarget = false;
                 arrow.enabled = false;
-            }
-
-            if ((bool)isSelectedInfo.GetValue(icon) == false) {
-                arrow.enabled = false;
-                continue;
             }
 
             var targetMarker = (TargetMarker)targetMarkerInfo.GetValue(icon);
@@ -188,16 +193,22 @@ public class MapTargetArrowsComponent {
         arrows.Clear();
     }
 
+    private static readonly List<UnitMapIcon> retiredArrows = new ();
+
     private static void ClearInactiveArrows() {
-        List<UnitMapIcon> toDelete = new ();
-        foreach ((var icon, var arrow) in arrows)
-            if (icon == null) {
-                toDelete.Add(icon);
-                arrow.enabled = false;
-                UnityEngine.Object.Destroy(arrow.gameObject);
-            }
-        foreach (var icon in toDelete)
-            arrows.Remove(icon);
+        retiredArrows.Clear();
+        try {
+            foreach ((var icon, var arrow) in arrows)
+                if (icon == null || arrow == null) {
+                    retiredArrows.Add(icon);
+                    if (arrow != null)
+                        UnityEngine.Object.Destroy(arrow.gameObject);
+                }
+            foreach (var icon in retiredArrows)
+                arrows.Remove(icon);
+        } finally {
+            retiredArrows.Clear();
+        }
     }
 
     private static TraverseCache<DynamicMap, RectTransform> mapRectTransformCache = new ("mapRectTransform");
