@@ -137,7 +137,7 @@ public class EMWSComponent {
 
             threatItem.SetItem(missile.persistentID);
             //FoundIcon() initializes threatItem
-            if (!threatItem.FoundIcon()) {
+            if (!(bool)foundIconInfo.Invoke(threatItem, null)) {
                 DestroySelf();
                 return;
             }
@@ -410,6 +410,7 @@ public class EMWSComponent {
     private static FieldInfo notchIndicatorLabelInfo = AccessTools.Field(typeof(ThreatItem), "notchIndicatorLabel");
     private static FieldInfo notchLineInfo = AccessTools.Field(typeof(ThreatItem), "notchLine");
     private static FieldInfo vectorLineInfo = AccessTools.Field(typeof(ThreatItem), "vectorLine");
+    private static MethodInfo foundIconInfo = AccessTools.Method(typeof(ThreatItem), "FoundIcon");
     private static MethodInfo alignVectorLineInfo = AccessTools.Method(typeof(ThreatItem), "AlignVectorLine");
     private static FieldInfo hudumColorInfo = AccessTools.Field(typeof(HUDUnitMarker), "color");
     private static FieldInfo hudumFlashingInfo = AccessTools.Field(typeof(HUDUnitMarker), "flashing");
@@ -534,8 +535,8 @@ public class EMWSComponent {
                             var deltaVelMagnitudeSquared = Vector3.Dot(deltaVel, deltaVel);
                             if (deltaVelMagnitudeSquared > 1e-6) {
                                 var dotDeltaPosDeltaVel = Vector3.Dot(deltaPos, deltaVel);
-                                var t = -dotDeltaPosDeltaVel / deltaVelMagnitudeSquared;
-                                if (t > 0) {
+                                if (dotDeltaPosDeltaVel > 0) {
+                                    var t = -dotDeltaPosDeltaVel / deltaVelMagnitudeSquared;
                                     var closestApproach_m2 = Vector3.Dot(deltaPos, deltaPos) + 2.0f*dotDeltaPosDeltaVel*t + deltaVelMagnitudeSquared*t*t;
                                     if (closestApproach_m2 < closestApproachThreshold_m2)
                                         shouldAnimate |= true;

@@ -302,6 +302,7 @@ namespace NO_Tactitools.Core {
                 public static ConfigEntry<float> ZoomInertia;
             }
             public static ConfigEntry<bool> NOAutopilotGCASChevron;
+            public static RewiredButtonConfig ToggleHUDModeKey;
         };
         public class SensitivityFix {
             public static ConfigEntry<bool> Enabled;
@@ -2168,6 +2169,7 @@ namespace NO_Tactitools.Core {
                     new ConfigurationManagerAttributes {
                         Order = order--
                     }));
+            UIAdjustments.ToggleHUDModeKey = new RewiredButtonConfig(Config, "UI Adjustments", "UI Adjustments - Toggle HUD Mode Key", "Toggles HUD Mode between legacy and physical modes", order--);
             //Sensitivity Fix
             order = 100;
             SensitivityFix.Enabled = Config.Bind("Sensitivity Fix",

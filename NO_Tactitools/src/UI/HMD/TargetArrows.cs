@@ -144,9 +144,12 @@ class TargetArrowsComponent {
                     if (hq.TryGetKnownPosition(target, out var knownPosition)) {
                         bool arrowState = HUDFunctions.PinToScreenEdge(knownPosition.ToLocalPosition(), out var rayToScreen, out var arrowAngle);
                         if (___markerLookup.TryGetValue(target, out var targetMarker)) {
-                            targetMarker.image.enabled = !arrowState;
-                            if (!arrowState)
-                                ((Transform)hudumTransformInfo.GetValue(targetMarker)).position = rayToScreen;
+                            if (!UIBindings.Game.IsPhysicalHUDEnabled()) {
+                                targetMarker.image.enabled = !arrowState;
+                                //TODO If arrowState == false, marker is supposed to be on screen and its position should be controlled by the game. Remove?
+                                if (!arrowState)
+                                    ((Transform)hudumTransformInfo.GetValue(targetMarker)).position = rayToScreen;
+                            }
                             if (NumArrows != 0 && i < NumArrows) {
                                 var arrowColor = MatchMarkerColor ? targetMarker.image.color : ArrowColor;
                                 SetArrow(i, arrowState, rayToScreen, arrowAngle, arrowColor);

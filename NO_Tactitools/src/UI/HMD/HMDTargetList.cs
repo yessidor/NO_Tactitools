@@ -366,7 +366,7 @@ public class HMDTargetListComponent {
 
             int index = 0;
             foreach (var transform in labelTransforms) {
-                if (index != transform.GetSiblingIndex())
+                if (transform != null && index != transform.GetSiblingIndex())
                     transform.SetSiblingIndex(index);
                 index++;
             }

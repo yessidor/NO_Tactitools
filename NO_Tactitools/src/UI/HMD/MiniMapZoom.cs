@@ -148,7 +148,7 @@ public class MiniMapZoomComponent {
 
         CenterMinimizedMap(ref dynamicMap);
 
-        EventHandler onMapChangedEventHandler = OnMapChangedInfo.GetValue(null) as EventHandler;
+        EventHandler onMapChangedEventHandler = OnMapChangedInfo.GetValue(dynamicMap) as EventHandler;
         if (onMapChangedEventHandler != null) {
             Delegate[] subscribers = onMapChangedEventHandler.GetInvocationList();
             foreach (Delegate subscriber in subscribers)

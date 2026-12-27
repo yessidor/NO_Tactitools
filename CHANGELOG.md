@@ -6,6 +6,13 @@
 
 # Changelog
 
+## 0.7.38.0-alpha
+
+  * Preliminary and partial refactoring to adapt to **NO 0.35**, expect bugs
+  * Components that depend on legacy HUD (like `Alternative target selection`) don't work
+  * `Weapon Display` component does not work, is deprecated, and will be removed. Disable it for now.
+  * Added key binding to switch between legacy and physical HUDs (NB: the game may not fully support legacy HUD anymore)
+
 ## 0.7.37.0
 
   * Early Missile Warning System (EMWS)

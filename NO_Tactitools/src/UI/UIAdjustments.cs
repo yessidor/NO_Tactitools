@@ -59,7 +59,7 @@ public class UIAdjustmentsPlugin {
                 Plugin.harmony.PatchAll(typeof(UIAdjustmentsComponent.DisableAllyInfo.OnAllyInfoLateUpdate));
             }
             if (Plugin.UIAdjustments.ColorizePlayerRelatedMessages.Value == true) {
-                Plugin.harmony.PatchAll(typeof(UIAdjustmentsComponent.ColorizePlayerRelatedMessages.On_MessageManager_UserCode_RpcKillMessage_635947223));
+                Plugin.harmony.PatchAll(typeof(UIAdjustmentsComponent.ColorizePlayerRelatedMessages.On_MessageManager_UserCode_RpcKillMessage__002D1524228520));
                 Plugin.harmony.PatchAll(typeof(UIAdjustmentsComponent.ColorizePlayerRelatedMessages.On_MessageManager_UserCode_RpcBombFailMessage__002D1758898816));
                 Plugin.harmony.PatchAll(typeof(UIAdjustmentsComponent.ColorizePlayerRelatedMessages.On_MessageManager_AircraftDeployedMessage));
                 Plugin.harmony.PatchAll(typeof(UIAdjustmentsComponent.ColorizePlayerRelatedMessages.On_MessageManager_UserCode_RpcRepairMessage_1444052622));
@@ -98,6 +98,12 @@ public class UIAdjustmentsPlugin {
                 new (typeof(UIAdjustmentsComponent.ZoomInertiaAdjustment), "ZoomInertia", Plugin.UIAdjustments.ZoomInertiaAdjustment.ZoomInertia),
             };
             BindingHelper.ApplyBindings(bindings);
+
+            InputCatcher.RegisterButtonInput(
+                Plugin.UIAdjustments.ToggleHUDModeKey,
+                999f,
+                onPress: UIAdjustmentsComponent.ToggleHUDMode
+            );
 
             initialized = true;
             Plugin.Log($"[UIA] UI Adjustments plugin started !");
@@ -732,8 +738,8 @@ class UIAdjustmentsComponent {
                 (Color)messageManagerColorFromFactionInfo.Invoke(NetworkSceneSingleton<MessageManager>.i, new object [] { unit.NetworkHQ });
         }
 
-        [HarmonyPatch(typeof(MessageManager), nameof(MessageManager.UserCode_RpcKillMessage_635947223))]
-        public class On_MessageManager_UserCode_RpcKillMessage_635947223 {
+        [HarmonyPatch(typeof(MessageManager), "UserCode_RpcKillMessage_-1524228520")]
+        public class On_MessageManager_UserCode_RpcKillMessage__002D1524228520 {
             static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) {
 
                 var matcher = new CodeMatcher(instructions);
@@ -1089,5 +1095,11 @@ class UIAdjustmentsComponent {
         private static FieldInfo s_gcasLeftObjInfo = null;
         private static FieldInfo s_gcasRightObjInfo = null;
         private static FieldInfo s_gcasTopObjInfo = null;
+    }
+
+    public static void ToggleHUDMode() {
+        var hudModeManager = UIBindings.Game.GetHUDModeManagerComponent();
+        if (hudModeManager != null)
+            hudModeManager.ToggleMode();
     }
 }

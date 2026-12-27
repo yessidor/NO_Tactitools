@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System;
 using NuclearOption.Networking;
+using NuclearOption.PhysicalHUD;
 using NO_Tactitools.Core;
 
 namespace NO_Tactitools.UI.HMD;
@@ -244,6 +245,9 @@ public class HMDDeclutterComponent {
     }
 
     private static void ProcessMarker(HUDUnitMarker marker) {
+        if (UIBindings.Game.IsPhysicalHUDEnabled())
+            return;
+
         var unit = marker.unit;
         if (unit == null)
             return;
@@ -268,6 +272,9 @@ public class HMDDeclutterComponent {
 
     private static void ProcessMarkers() {
         try {
+            if (UIBindings.Game.IsPhysicalHUDEnabled())
+                return;
+
             //TODO Check whether ProcessMarkers() recursion is possible, and remove inProcess check if not.
             if (!MaximizeTargetableMarkers || inProcess)
                 return;
@@ -358,6 +365,9 @@ public class HMDDeclutterComponent {
         public static void Prefix(FactionHQ hq, GlobalPosition viewPosition, ref HUDUnitMarker __instance, ref Color ___color, ref bool ___hidden, ref bool ___flashing, ref bool __state) {
             //HUDUnitMarker.UpdatePosition() will return immediately (and not update position) if hidden == true
             //so saving and restoring 'hidden' and setting it to false to force updating position when marker is 'hidden' and 'selected' or 'flashing' at the same time
+            if (UIBindings.Game.IsPhysicalHUDEnabled())
+                return;
+
             __state = ___hidden;
             bool enabled = !___hidden;
 
@@ -418,6 +428,9 @@ public class HMDDeclutterComponent {
         //HUDUnitMarker.UpdatePosition() sets HUDUnitMarker.image.enabled to false if marker is off-screen and to true otherwise
 
         public static void Postfix(ref HUDUnitMarker __instance, ref Color ___color, ref bool ___hidden, ref bool ___maximized, ref bool ___flashing, ref Sprite ___icon, ref bool __state) {
+            if (UIBindings.Game.IsPhysicalHUDEnabled())
+                return;
+
             var enabled = __instance.image.enabled;
             var outdated = __instance.outdated;
 
@@ -451,6 +464,9 @@ public class HMDDeclutterComponent {
     [HarmonyPatch(typeof(HUDUnitMarker), "UpdateMaximized")]
     public class OnHUDUnitMarkerUpdateMaximized {
         public static void Postfix(bool enemy, ref HUDUnitMarker __instance, ref bool ___hidden, ref bool ___flashing, ref bool ___maximized, ref Transform ____transform, ref Sprite ___icon) {
+            if (UIBindings.Game.IsPhysicalHUDEnabled())
+                return;
+
             //Overriding scale set by UpdateMaximized()
             if (MaximizeOwnMissiles && __instance.unit is Missile missile && ownMissiles.ContainsKey(missile)) {
                 __instance.alwaysMaximized = true;
@@ -485,7 +501,7 @@ public class HMDDeclutterComponent {
 
             if (!___hidden && (!___maximized || MinimizeMaximized)) {
                 ____transform.localScale = (enemy ? EnemyMinimizedMarkerScale : FriendlyMinimizedMarkerScale) * Vector3.one;
-                __instance.image.sprite = enemy ? combatHUD.minimizedHostile : combatHUD.minimizedFriendly;
+                __instance.image.sprite = enemy ? GameAssets.i.minimizedHostileSprite : GameAssets.i.minimizedFriendlySprite;
             }
 
             SetIconIfOutdated(__instance, ref ___maximized, ref ___icon);
@@ -500,6 +516,9 @@ public class HMDDeclutterComponent {
     [HarmonyPatch(typeof(HUDUnitMarker), "UpdateHidden")]
     public class OnHUDUnitMarkerUpdateHidden {
         public static void Postfix(ref HUDUnitMarker __instance, ref bool ___maximized, ref Sprite ___icon) {
+            if (UIBindings.Game.IsPhysicalHUDEnabled())
+                return;
+
             //Needed to override UpdateHidden() setting image.sprite to icon if hidden != false
             SetIconIfOutdated(__instance, ref ___maximized, ref ___icon);
         }
@@ -563,6 +582,9 @@ public class HMDDeclutterComponent {
     public class OnHUDUnitMarkerSetOutdated {
         private static TraverseCache<CombatHUD, Text> targetTextCache = new ("targetText");
         public static void Postfix(bool newState, ref HUDUnitMarker __instance, ref bool ___maximized, ref Sprite ___icon) {
+            if (UIBindings.Game.IsPhysicalHUDEnabled())
+                return;
+
             if (newState) {
                 TextMeshProUGUI text = null;
                 if (ShowOutdatedTime) {
@@ -589,6 +611,9 @@ public class HMDDeclutterComponent {
     [HarmonyPatch(typeof(HUDUnitMarker), "SelectMarker")]
     public class OnHUDUnitMarkerSelectMarker {
         public static void Postfix(ref HUDUnitMarker __instance, ref bool ___maximized, ref Sprite ___icon) {
+            if (UIBindings.Game.IsPhysicalHUDEnabled())
+                return;
+
             SetIconIfOutdated(__instance, ref ___maximized, ref ___icon);
         }
     }
@@ -596,6 +621,9 @@ public class HMDDeclutterComponent {
     [HarmonyPatch(typeof(HUDUnitMarker), "DeselectMarker")]
     public class OnHUDUnitMarkerDeselectMarker {
         public static void Postfix(ref HUDUnitMarker __instance, ref bool ___maximized, ref Sprite ___icon) {
+            if (UIBindings.Game.IsPhysicalHUDEnabled())
+                return;
+
             SetIconIfOutdated(__instance, ref ___maximized, ref ___icon);
         }
     }
@@ -657,6 +685,9 @@ public class HMDDeclutterComponent {
     [HarmonyPatch(typeof(AllyInfo), "LateUpdate")]
     public class OnAllyInfoLateUpdate {
         public static void Postfix(ref TextMeshProUGUI ___hoveredAllyInfo, ref HUDUnitMarker ___hoveredAllyMarker) {
+            if (UIBindings.Game.IsPhysicalHUDEnabled())
+                return;
+
             if (___hoveredAllyMarker != null)
                 ___hoveredAllyInfo.enabled = ___hoveredAllyMarker.image.enabled;
         }

@@ -6,6 +6,7 @@ using UnityEngine.UI;
 using TMPro;
 using System.Collections.Generic;
 using System.IO;
+using NuclearOption.PhysicalHUD;
 
 namespace NO_Tactitools.Core;
 
@@ -527,6 +528,32 @@ public class UIBindings {
 
         public static void DisplayToast(string message, float duration = 2f) {
             SceneSingleton<AircraftActionsReport>.i?.ReportText(message, duration);
+        }
+
+        public static HUDModeManager GetHUDModeManagerComponent() {
+            try {
+                var hudModeManager = SceneSingleton<HUDModeManager>.i;
+                return hudModeManager != null ? hudModeManager : null;
+            }
+            catch (NullReferenceException e) {
+                Plugin.Log(e.ToString());
+                return null;
+            }
+        }
+
+        public static PhysicalHUDMarkerManager GetPhysicalHUDMarkerManagerComponent() {
+            try {
+                var physicalHUDMarkerManager = PhysicalHUDMarkerManager.i;
+                return physicalHUDMarkerManager != null ? physicalHUDMarkerManager : null;
+            }
+            catch (NullReferenceException e) {
+                Plugin.Log(e.ToString());
+                return null;
+            }
+        }
+
+        public static bool IsPhysicalHUDEnabled() {
+            return GetHUDModeManagerComponent()?.IsPhysical3D ?? false;
         }
 
         public static CombatHUD GetCombatHUDComponent() {

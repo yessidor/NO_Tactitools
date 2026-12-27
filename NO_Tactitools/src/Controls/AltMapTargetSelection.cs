@@ -134,7 +134,7 @@ class AltMapTargetSelectionComponent {
                 return false;
 
             var player = dynamicMapPlayerCache.GetValue(dynamicMap);
-            if (player.GetButtonTimedPressUp("Select", 0f, PlayerSettings.clickDelay)) {
+            if (player.GetButtonTimedPressUp("Select", 0f, PlayerSettings.pressDelay)) {
                 SelectFromMap(paint: false);
                 return false;
             }
