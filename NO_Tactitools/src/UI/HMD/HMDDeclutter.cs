@@ -14,7 +14,7 @@ namespace NO_Tactitools.UI.HMD;
 
 [HarmonyPatch(typeof(MainMenu), "Start")]
 class HMDDeclutterPlugin {
-    public static bool initialized = false;
+    public static bool initialized { get; private set; } = false;
     static void Postfix() {
         if (!initialized) {
             Plugin.Log($"[HMDD] HMD Declutter plugin starting !");
@@ -33,6 +33,7 @@ class HMDDeclutterPlugin {
             Plugin.harmony.PatchAll(typeof(HMDDeclutterComponent.OnUnitMapIconSetIcon));
             Plugin.harmony.PatchAll(typeof(HMDDeclutterComponent.OnUnitMapIconUpdateIcon));
             Plugin.harmony.PatchAll(typeof(HMDDeclutterComponent.OnAllyInfoLateUpdate));
+            Plugin.harmony.PatchAll(typeof(HMDDeclutterComponent.OnPhysicalHUDMarkerManagerSetupMarkerForUnit));
 
             InputCatcher.RegisterNewInput(
                 Plugin.HMDDeclutter.CycleHMDMarkerDrawDistanceUp,
@@ -58,7 +59,6 @@ class HMDDeclutterPlugin {
                 new (typeof(HMDDeclutterComponent), "EnemyMinimizedMarkerScale", Plugin.HMDDeclutter.EnemyMinimizedMarkerScale),
                 new (typeof(HMDDeclutterComponent), "FriendlyMinimizedMarkerScale", Plugin.HMDDeclutter.FriendlyMinimizedMarkerScale),
                 new (typeof(HMDDeclutterComponent), "OutdatedTime", Plugin.HMDDeclutter.OutdatedTime),
-                new (typeof(HMDDeclutterComponent), "ShowOutdatedTime", Plugin.HMDDeclutter.ShowOutdatedTime),
                 new (typeof(HMDDeclutterComponent), "HideOutdatedMarker", Plugin.HMDDeclutter.HideOutdatedMarker),
                 new (typeof(HMDDeclutterComponent), "SetOutdatedIcon", Plugin.HMDDeclutter.SetOutdatedIcon),
                 new (typeof(HMDDeclutterComponent), "EndOutdatedMarkerOpacity", Plugin.HMDDeclutter.EndOutdatedMarkerOpacity),
@@ -76,8 +76,12 @@ class HMDDeclutterPlugin {
                 new (typeof(HMDDeclutterComponent), "OwnUnitsColor", Plugin.HMDDeclutter.OwnUnitsColor),
                 new (typeof(HMDDeclutterComponent), "OwnUnitsHMDMarkerScale", Plugin.HMDDeclutter.OwnUnitsHMDMarkerScale),
                 new (typeof(HMDDeclutterComponent), "OwnUnitsMapIconScale", Plugin.HMDDeclutter.OwnUnitsMapIconScale),
+                new (typeof(HMDDeclutterComponent), "TargetableUnitsHMDMarkerScale", Plugin.HMDDeclutter.TargetableUnitsHMDMarkerScale),
             };
             BindingHelper.ApplyBindings(bindings);
+
+            PlayerUnitsIndex.Init();
+            TargetableUnitsIndex.Init();
 
             initialized = true;
 
@@ -119,6 +123,8 @@ public class HMDDeclutterComponent {
     public static Color OwnUnitsColor = Color.cyan;
     public static float OwnUnitsHMDMarkerScale = 1f;
     public static float OwnUnitsMapIconScale = 1f;
+
+    public static float TargetableUnitsHMDMarkerScale = 1f;
 
     public static bool NeutralsAreFriendly = true;
 
@@ -170,7 +176,6 @@ public class HMDDeclutterComponent {
     public static float EnemyMinimizedMarkerScale = 6f;
     public static float FriendlyMinimizedMarkerScale = 3f;
     public static float OutdatedTime = -1;
-    public static bool ShowOutdatedTime = true;
     public static bool HideOutdatedMarker = false;
     public static bool SetOutdatedIcon = false;
     public static float EndOutdatedMarkerOpacity = 0.25f;
@@ -224,24 +229,41 @@ public class HMDDeclutterComponent {
     private static List<float> squaredDistances = new ();
     private static List<string> distancesStrings = new ();
 
+    private static void MaximizeColorizeIcon(UnitMapIcon icon, Dictionary<Unit, UnitData> datum, bool maximize, bool colorize, float scale, Color color) {
+        var unit = icon.unit;
+
+        if (TryGetUnitData(unit, datum, out var unitData)) {
+            unitData.unitMapIcon = icon;
+            unitData.iconColor = color;
+        }
+        else
+            ownUnits[unit] = new UnitData { hudUnitMarker = null, unitMapIcon = icon, iconColor = color };
+
+        if (maximize)
+            unitSizeFactorInfo.SetValue(icon, (float)unitSizeFactorInfo.GetValue(icon)*scale);
+        if (colorize)
+            icon.iconImage.color = color;
+    }
+
     private static void MaximizeColorizeMarker(HUDUnitMarker marker, Dictionary<Unit, UnitData> datum, bool maximize, bool colorize, float scale, Color color) {
         var unit = marker.unit;
 
+        if (TryGetUnitData(unit, datum, out var data)) {
+            if (data.hudUnitMarker == null)
+                data.hudUnitMarker = marker;
+            data.markerColor = color;
+        }
+        else
+            datum[unit] = new UnitData { hudUnitMarker = marker, unitMapIcon = null, markerColor = color };
+
         if (maximize) {
             marker.alwaysMaximized = true;
-            marker.image.transform.localScale = Vector3.one * scale;
+            marker.image.transform.localScale = Vector3.one * scale * unit.definition.iconSize * PlayerSettings.hmdIconSize;
         }
         if (colorize) {
             colorInfo.SetValue(marker, color);
             marker.image.color = color;
         }
-
-        if (TryGetUnitData(unit, datum, out var data)) {
-            if (data.hudUnitMarker == null)
-                data.hudUnitMarker = marker;
-        }
-        else
-            datum[unit] = new UnitData { hudUnitMarker = marker, unitMapIcon = null };
     }
 
     private static void ProcessMarker(HUDUnitMarker marker) {
@@ -266,7 +288,10 @@ public class HMDDeclutterComponent {
                 alwaysMaximized = NotAlwaysMaximized ? false : marker.alwaysMaximized;
                 prevAlwaysMaximized[marker] = alwaysMaximized;
             }
-            marker.alwaysMaximized = GameBindings.Player.TargetFilter.CheckExclusions(unit) ? alwaysMaximized : true;
+            bool isTargetable = !GameBindings.Player.TargetFilter.CheckExclusions(unit);
+            if (isTargetable)
+                marker.image.transform.localScale = Vector3.one * TargetableUnitsHMDMarkerScale * unit.definition.iconSize * PlayerSettings.hmdIconSize;
+            marker.alwaysMaximized = isTargetable ? true : alwaysMaximized;
         }
     }
 
@@ -327,30 +352,16 @@ public class HMDDeclutterComponent {
         if (missile == null)
             return false;
 
-        if (includeDerived) {
-            if (UnitRegistry.TryGetPersistentUnit(missile.ownerID, out var missilePersistentUnit) &&
-                GameManager.GetLocalPlayer<NuclearOption.Networking.BasePlayer>(out var localPlayer))
-                return missilePersistentUnit.player == localPlayer;
-            else
-                return false;
-        }
-        else {
-            var aircraft = GameBindings.Player.Aircraft.GetAircraft();
-            return aircraft == null ? false : missile.owner == aircraft;
-        }
+        /* Cannot use playerMissileCache here, because when IsPlayersMissile() is called from SetIcon() hook Postfix(), missile is not registered in playerMissileCache. */
+        var aircraft = GameBindings.Player.Aircraft.GetAircraft();
+        return missile.owner == aircraft || (includeDerived && IsPlayersUnit(missile));
     }
 
     private static bool IsPlayersUnit(Unit unit) {
         if (unit == null || GameManager.GetLocalAircraft(out var aircraft) && aircraft == unit)
             return false;
 
-        if (UnitRegistry.TryGetPersistentUnit(unit.persistentID, out var unitPersistentUnit) &&
-            GameManager.GetLocalPlayer<NuclearOption.Networking.BasePlayer>(out var localPlayer)) {
-            var result = unitPersistentUnit.player == localPlayer;
-            return result;
-        }
-        else
-            return false;
+        return !(unit is Missile) && PlayerUnitsIndex.Contains(unit);
     }
 
     [HarmonyPatch(typeof(TargetListSelector), "Start")]
@@ -405,13 +416,13 @@ public class HMDDeclutterComponent {
                 }
             }
 
-            if (ColorizeOwnMissiles && FlashBeforeImpactTime > 0f && IsPlayersMissileMarker(__instance)) {
+            if (ColorizeOwnMissiles && IsPlayersMissileMarker(__instance)) {
                 var timeToImpact = (__instance.unit is Missile missile) ? GameBindings.Helpers.ComputeMissileTTI(missile) : -1f;
 
                 if (timeToImpact > 0f) {
                     ___color = OwnMissilesColor;
                     __instance.image.color = OwnMissilesColor;
-                    if (timeToImpact < FlashBeforeImpactTime)
+                    if (FlashBeforeImpactTime > 0f && timeToImpact < FlashBeforeImpactTime)
                         ___flashing = true;
                 }
                 else {
@@ -437,16 +448,6 @@ public class HMDDeclutterComponent {
             if (infos.TryGetValue(__instance, out var info)) {
                 var timeSinceOutdated = Time.time - info.lastSeen;
 
-                var text = info.text;
-                if (text != null) {
-                    text.enabled = enabled;
-                    if (enabled) {
-                        text.transform.position = __instance.image.transform.position;
-                        text.text = $"{timeSinceOutdated:F0}";
-                        text.color = __instance.image.color;
-                    }
-                }
-
                 if (enabled && outdated && EndOutdatedMarkerOpacity > 0 && OutdatedTime > 0) {
                     var opacity = Mathf.Lerp(1.0f, EndOutdatedMarkerOpacity, timeSinceOutdated / OutdatedTime);
                     var color = __instance.image.color;
@@ -463,21 +464,24 @@ public class HMDDeclutterComponent {
 
     [HarmonyPatch(typeof(HUDUnitMarker), "UpdateMaximized")]
     public class OnHUDUnitMarkerUpdateMaximized {
-        public static void Postfix(bool enemy, ref HUDUnitMarker __instance, ref bool ___hidden, ref bool ___flashing, ref bool ___maximized, ref Transform ____transform, ref Sprite ___icon) {
+        public static void Postfix(
+            bool enemy, HUDUnitMarker __instance, Unit ___unit, ref bool ___hidden, ref bool ___flashing, ref bool ___maximized, Transform ____transform, Sprite ___icon) {
             if (UIBindings.Game.IsPhysicalHUDEnabled())
                 return;
 
             //Overriding scale set by UpdateMaximized()
             if (MaximizeOwnMissiles && __instance.unit is Missile missile && ownMissiles.ContainsKey(missile)) {
                 __instance.alwaysMaximized = true;
+                ___maximized = true;
                 ___hidden = false;
-                __instance.image.transform.localScale = Vector3.one * OwnMissilesHMDMarkerScale;
+                __instance.image.transform.localScale = Vector3.one * OwnMissilesHMDMarkerScale * ___unit.definition.iconSize * PlayerSettings.hmdIconSize;
                 return;
             }
             else if (MaximizeOwnUnits && ownUnits.ContainsKey(__instance.unit)) {
                 __instance.alwaysMaximized = true;
+                ___maximized = true;
                 ___hidden = false;
-                __instance.image.transform.localScale = Vector3.one * OwnUnitsHMDMarkerScale;
+                __instance.image.transform.localScale = Vector3.one * OwnUnitsHMDMarkerScale * ___unit.definition.iconSize * PlayerSettings.hmdIconSize;
                 return;
             }
 
@@ -553,11 +557,9 @@ public class HMDDeclutterComponent {
     }
 
     private struct MarkerInfo {
-        public TextMeshProUGUI text;
         public float lastSeen;
 
-        public MarkerInfo (TextMeshProUGUI text, float lastSeen) {
-            this.text = text;
+        public MarkerInfo (float lastSeen) {
             this.lastSeen = lastSeen;
         }
     }
@@ -565,15 +567,14 @@ public class HMDDeclutterComponent {
     private static Dictionary<HUDUnitMarker, MarkerInfo> infos = new ();
 
     private static void RemoveFromInfos(HUDUnitMarker marker) {
-        var text = infos[marker].text;
-        if (text != null)
-            UnityEngine.Object.Destroy(text.gameObject);
         infos.Remove(marker);
     }
 
     private class UnitData {
         public HUDUnitMarker hudUnitMarker;
         public UnitMapIcon unitMapIcon;
+        public Color markerColor;
+        public Color iconColor;
     }
     private static Dictionary<Unit, UnitData> ownMissiles = new ();
     private static Dictionary<Unit, UnitData> ownUnits = new ();
@@ -586,16 +587,7 @@ public class HMDDeclutterComponent {
                 return;
 
             if (newState) {
-                TextMeshProUGUI text = null;
-                if (ShowOutdatedTime) {
-                    text = UIBindings.Game.DuplicateCombatHUDTargetInfo();
-                    text.color = __instance.image.color;
-                    text.text = "";
-                    text.alignment = TextAlignmentOptions.TopRight;
-                    text.raycastTarget = false;
-                    text.enabled = true;
-                }
-                infos[__instance] = new MarkerInfo (text, Time.time);
+                infos[__instance] = new MarkerInfo (Time.time);
             }
             else {
                 //technically, in this case infos should contain __instance
@@ -637,20 +629,6 @@ public class HMDDeclutterComponent {
         }
     }
 
-    private static void MaximizeColorizeIcon(UnitMapIcon icon, Dictionary<Unit, UnitData> datum, bool maximize, bool colorize, float scale, Color color) {
-        var unit = icon.unit;
-
-        if (maximize)
-            unitSizeFactorInfo.SetValue(icon, (float)unitSizeFactorInfo.GetValue(icon)*scale);
-        if (colorize)
-            icon.iconImage.color = color;
-
-        if (TryGetUnitData(unit, datum, out var unitData))
-            unitData.unitMapIcon = icon;
-        else
-            ownUnits[unit] = new UnitData { hudUnitMarker = null, unitMapIcon = icon };
-    }
-
     private static FieldInfo unitSizeFactorInfo = AccessTools.Field(typeof(UnitMapIcon), "unitSizeFactor");
 
     [HarmonyPatch(typeof(UnitMapIcon), "SetIcon")]
@@ -669,15 +647,17 @@ public class HMDDeclutterComponent {
 
     [HarmonyPatch(typeof(UnitMapIcon), "UpdateIcon")]
     public class OnUnitMapIconUpdateIcon {
-        public static void Postfix(ref UnitMapIcon __instance) {
+        public static void Postfix(ref UnitMapIcon __instance, ref bool ___flashing) {
             //TODO Optimize?
             var icon = __instance;
             var unit = icon.unit;
             UnitData unitData;
-            if ((ColorizeOwnMissiles && TryGetUnitData(unit, ownMissiles, out unitData)) || (ColorizeOwnUnits && TryGetUnitData(unit, ownUnits, out unitData))) {
-                var hudUnitMarker = unitData.hudUnitMarker;
-                if (hudUnitMarker != null)
-                    icon.iconImage.color = hudUnitMarker.image.color;
+            if (ColorizeOwnMissiles && unit is Missile missile && playerMissileCache.Missiles.TryGetValue(missile, out var missileData)) {
+                var tti = missileData.tti;
+                icon.iconImage.color = tti < 0 ? OwnMissedMissilesColor : OwnMissilesColor;
+            }
+            else if (ColorizeOwnUnits && TryGetUnitData(unit, ownUnits, out unitData)) {
+                icon.iconImage.color = unitData.iconColor;
             }
         }
     }
@@ -690,6 +670,176 @@ public class HMDDeclutterComponent {
 
             if (___hoveredAllyMarker != null)
                 ___hoveredAllyInfo.enabled = ___hoveredAllyMarker.image.enabled;
+        }
+    }
+
+    private enum DrawState : byte {
+        Hidden = 0,
+        Observed = 1,
+        Outdated = 2
+    };
+    
+    private static MissileCache<PlayerMissileData> playerMissileCache = MissileCacheManager.GetCache<PlayerMissileData>("player");
+
+	private struct SelectedFrameState {
+		public float now;
+		public Aircraft playerAircraft;
+		public GlobalPosition viewPosition;
+		public GameAssets gameAssets;
+		public HashSet<PersistentID> flashingUnits;
+		public WeaponManager weaponManager;
+		public bool hasTargets;
+		public FactionHQ hq;
+
+        public void Update(ref object frame) {
+            if (now == Time.timeSinceLevelLoad)
+                return;
+            now = Time.timeSinceLevelLoad;
+            playerAircraft = (Aircraft)playerAircraftInfo.GetValue(frame);
+            viewPosition = (GlobalPosition)viewPositionInfo.GetValue(frame);
+            flashingUnits = (HashSet<PersistentID>)flashingUnitsInfo.GetValue(frame);
+            hasTargets = (bool)hasTargetsInfo.GetValue(frame);
+            weaponManager = (WeaponManager)weaponManagerInfo.GetValue(frame);
+            gameAssets = (GameAssets)gameAssetsInfo.GetValue(frame);
+            hq = (FactionHQ)hqInfo.GetValue(frame);
+        }
+
+        private static Type frameStateType = AccessTools.TypeByName("NuclearOption.PhysicalHUD.PhysicalHUDMarkerManager+FrameState");
+        private static FieldInfo playerAircraftInfo = AccessTools.Field(frameStateType, "playerAircraft");
+        private static FieldInfo viewPositionInfo = AccessTools.Field(frameStateType, "viewPosition");
+        private static FieldInfo flashingUnitsInfo = AccessTools.Field(frameStateType, "flashingUnits");
+        private static FieldInfo hasTargetsInfo = AccessTools.Field(frameStateType, "hasTargets");
+        private static FieldInfo weaponManagerInfo = AccessTools.Field(frameStateType, "weaponManager");
+        private static FieldInfo gameAssetsInfo = AccessTools.Field(frameStateType, "gameAssets");
+        private static FieldInfo nowInfo = AccessTools.Field(frameStateType, "now");
+        private static FieldInfo hqInfo = AccessTools.Field(frameStateType, "hq");
+	}
+
+    private static SelectedFrameState selectedFrameState = new ();
+
+    [HarmonyPatch(typeof(PhysicalHUDMarkerManager), "SetupMarkerForUnit")]
+    public class OnPhysicalHUDMarkerManagerSetupMarkerForUnit {
+        public static void Postfix(ref PhysicalHUDMarkerManager.MarkerInput __result, ref object frame, Unit unit, bool observed, GlobalPosition knownPos, FactionMode mode) {
+            selectedFrameState.Update(ref frame);
+
+            if ((!NotAlwaysMaximized && unit is Aircraft && mode == FactionMode.Friendly) ||
+                (selectedFrameState.hasTargets && selectedFrameState.weaponManager.CheckIsTarget(unit)) ||
+                selectedFrameState.flashingUnits.Contains(unit.persistentID) ||
+                (EMWSComponent.initialized && EMWSComponent.SetupPhysicalHUDMarker(ref __result, unit)))
+                return;
+
+            bool enabled = __result.drawState != (byte)DrawState.Hidden;
+            bool enemy = mode == FactionMode.Enemy;
+
+            PlayerMissileData playersMissileData = null;
+            Missile missile = unit as Missile;
+            bool isPlayersMissile = missile != null &&
+                playerMissileCache.Missiles.TryGetValue(missile, out playersMissileData) &&
+                (IncludeDerivedMissiles || missile.owner == selectedFrameState.playerAircraft);
+            bool isPlayersUnit = missile == null && PlayerUnitsIndex.Contains(unit);
+
+            if (AlwaysDrawOwnMissiles && isPlayersMissile)
+                enabled = true;
+            else {
+                var viewPosition = selectedFrameState.viewPosition;
+                float squaredComparedDistance = squaredDistances[idx];
+                float squaredCurrentDistance = FastMath.SquareDistance(viewPosition, knownPos);
+                enabled &= !(squaredComparedDistance != 0f && squaredCurrentDistance > squaredComparedDistance);
+                if (!enabled) {
+                    __result.drawState = (byte)DrawState.Hidden;
+                    return;
+                }
+            }
+
+            if (ColorizeOwnMissiles && isPlayersMissile) {
+                var timeToImpact = playersMissileData?.tti ?? -1f;
+
+                if (timeToImpact > 0f) {
+                    __result.color = OwnMissilesColor;
+                    if (FlashBeforeImpactTime > 0f && timeToImpact < FlashBeforeImpactTime)
+                        __result.isFlashing = (byte)1;
+                }
+                else {
+                    __result.color = OwnMissedMissilesColor;
+                    __result.isFlashing = (byte)0;
+                }
+            }
+            else if (ColorizeOwnUnits && isPlayersUnit) {
+                __result.color = OwnUnitsColor;
+            }
+
+            DrawState? drawState = null;
+            float? baseIconSizeMultiplier = null;
+            Sprite sprite = null;
+            byte? isMinimized = null;
+
+            if (MaximizeOwnMissiles && isPlayersMissile) {
+                drawState = DrawState.Observed;
+                baseIconSizeMultiplier = OwnMissilesHMDMarkerScale;
+                isMinimized = 0;
+                sprite = unit.definition.friendlyIcon;
+
+            }
+            else if (MaximizeOwnUnits && isPlayersUnit) {
+                drawState = DrawState.Observed;
+                baseIconSizeMultiplier = OwnUnitsHMDMarkerScale;
+                isMinimized = 0;
+                sprite = unit.definition.friendlyIcon;
+            }
+            else if (MaximizeTargetableMarkers && TargetableUnitsIndex.Contains(unit)) {
+                enabled = true;
+                isMinimized = 0;
+                baseIconSizeMultiplier = TargetableUnitsHMDMarkerScale;
+                sprite = enemy ? unit.definition.hostileIcon : unit.definition.friendlyIcon;
+            }
+            else if (MinimizeMaximized && __result.isMinimized == 0) {
+                baseIconSizeMultiplier = enemy ? EnemyMinimizedMarkerScale : FriendlyMinimizedMarkerScale;
+                GameAssets gameAssets = selectedFrameState.gameAssets;
+                sprite = enemy ? gameAssets.minimizedHostileSprite : gameAssets.minimizedFriendlySprite;
+            }
+            else if (HideMinimized) {
+                if (__result.isMinimized == 1) {
+                    drawState = DrawState.Hidden;
+                }
+                else {
+                    var aircraft = GameBindings.Player.Aircraft.GetAircraft();
+                    if (aircraft != null && aircraft.gearDeployed)
+                        drawState = DrawState.Hidden;
+                }
+            }
+
+            if (__result.drawState != (byte)DrawState.Hidden && (!observed || __result.drawState == (byte)DrawState.Outdated)) {
+                if (HideOutdatedMarker) {
+                    var hq = selectedFrameState.hq;
+                    if (OutdatedTime > 0 && EndOutdatedMarkerOpacity > 0 && hq.trackingDatabase.TryGetValue(unit.persistentID, out var trackingInfo)) {
+                        var now = selectedFrameState.now;
+                        var outdatedTime = now - trackingInfo.lastSpottedTime;
+                        var opacity = Mathf.Lerp(1.0f, EndOutdatedMarkerOpacity, outdatedTime / OutdatedTime);
+                        var color = __result.color;
+                        color.w = opacity;
+                        __result.color = color;
+                    }
+                    else
+                        drawState = DrawState.Hidden;
+                }
+                if (SetOutdatedIcon) {
+                    GameAssets gameAssets = selectedFrameState.gameAssets;
+                    sprite = gameAssets.targetUnitSpriteOld;
+                }
+            }
+
+            if (drawState == null)
+                drawState = enabled ? (observed ? DrawState.Observed : DrawState.Outdated) : DrawState.Hidden;
+            __result.drawState = (byte)drawState;
+
+            if (baseIconSizeMultiplier != null)
+                __result.baseIconSize = (float)baseIconSizeMultiplier * unit.definition.iconSize;
+
+            if (sprite != null)
+                __result.iconIndex = PhysicalHUDMarkerAtlas.GetSliceIndex(sprite);
+
+            if (isMinimized != null)
+                __result.isMinimized = (byte)isMinimized;
         }
     }
 }

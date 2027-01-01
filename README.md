@@ -595,7 +595,7 @@ If `HMD Declutter - Not Always Maximized` is enabled, no markers will be always 
 
 ##### Outdated markers management
 
-`HMD Declutter - Outdated Time` sets base time for outdated marker modifications (in seconds). Assign negative value to disable. `HMD Declutter - Show Outdated Time` shows time during which the marker was outdated besides it. `HMD Declutter - Hide Outdated Marker` hides outdated marker after `Outdated Time` has expired. `HMD Declutter - Set Outdated Icon` sets all outdated markers to "?" icon, not just selected ones. If positive, `HMD Declutter - End Outdated Marker Opacity` makes outdated marker more and more transparent as it reaches expiration time (set to negative value to disable, max opacity is 1).
+`HMD Declutter - Outdated Time` sets base time for outdated marker modifications (in seconds). Assign negative value to disable. `HMD Declutter - Hide Outdated Marker` hides outdated marker after `Outdated Time` has expired. `HMD Declutter - Set Outdated Icon` sets all outdated markers to "?" icon, not just selected ones. If positive, `HMD Declutter - End Outdated Marker Opacity` makes outdated marker more and more transparent as it reaches expiration time (set to negative value to disable, max opacity is 1).
 
 ##### Maximizing and recoloring markers of player-owned deliverables
 

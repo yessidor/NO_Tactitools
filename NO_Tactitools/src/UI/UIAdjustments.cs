@@ -1,5 +1,6 @@
 using HarmonyLib;
 using System;
+using System.Linq;
 using System.Text;
 using System.Collections.Generic;
 using System.Reflection;
@@ -9,6 +10,7 @@ using UnityEngine.UI;
 using TMPro;
 using NuclearOption.UIStyleSystem;
 using NuclearOption.Networking;
+using NuclearOption.PhysicalHUD;
 using NO_Tactitools.Core;
 
 namespace NO_Tactitools.UI;
@@ -70,6 +72,7 @@ public class UIAdjustmentsPlugin {
             }
             if (Plugin.UIAdjustments.AirbaseOverlay.AlwaysDisplayGlidepath.Value == true) {
                 Plugin.harmony.PatchAll(typeof(UIAdjustmentsComponent.AirbaseOverlayPatches.AlwaysDisplayGlidepath.OnAirbaseOverlayUpdateNearestAirbase));
+                Plugin.harmony.PatchAll(typeof(UIAdjustmentsComponent.AirbaseOverlayPatches.AlwaysDisplayGlidepath.OnPhysicalAirbaseOverlayUpdateNearestAirbase));
             }
             if (Plugin.UIAdjustments.AirbaseOverlay.IgnoreRunwayLimits.Value == true) {
                 Plugin.harmony.PatchAll(typeof(UIAdjustmentsComponent.AirbaseOverlayPatches.IgnoreRunwayLimits.OnAirbaseOverlayUpdateNearestAirbase));
@@ -902,14 +905,50 @@ class UIAdjustmentsComponent {
 
                     return matcher.InstructionEnumeration();
                 }
-
-                private static FieldInfo verticalLandingInfo = AccessTools.Field(typeof(AircraftParameters), "verticalLanding");
             }
+
+            [HarmonyPatch(typeof(PhysicalAirbaseOverlay), "UpdateNearestAirbase")]
+            public static class OnPhysicalAirbaseOverlayUpdateNearestAirbase {
+                static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) {
+                    var verticalLanding = AccessTools.Field(typeof(AircraftParameters), "verticalLanding");
+
+                    var matcher = new CodeMatcher(instructions);
+                    int replaced = 0;
+
+                    while (true) {
+                        matcher.MatchForward(false, new CodeMatch(OpCodes.Ldfld, verticalLanding));
+                        if (!matcher.IsValid)
+                            break;
+
+                        // Keep any jump labels on the ldfld so existing branches still land here.
+                        var labels = matcher.Instruction.labels.ToList();
+
+                        // ldfld pops the object reference and pushes a bool.
+                        // pop + ldc.i4.0 consumes the reference and pushes false.
+                        matcher.SetInstructionAndAdvance(new CodeInstruction(OpCodes.Pop) { labels = labels });
+                        matcher.InsertAndAdvance(new CodeInstruction(OpCodes.Ldc_I4_0));
+
+                        replaced++;
+                    }
+
+                    Plugin.Log($"[UIA] Replaced {replaced} verticalLanding access(es) with false.");
+
+                    return matcher.InstructionEnumeration();
+                }
+            }
+
+            private static FieldInfo verticalLandingInfo = AccessTools.Field(typeof(AircraftParameters), "verticalLanding");
         }
 
         public class IgnoreRunwayLimits {
-            [HarmonyPatch(typeof(AirbaseOverlay), "UpdateNearestAirbase")]
+            [HarmonyPatch]
             public static class OnAirbaseOverlayUpdateNearestAirbase {
+                [HarmonyTargetMethods]
+                public static IEnumerable<MethodInfo> TargetMethods() {
+                    yield return AccessTools.Method(typeof(AirbaseOverlay), "UpdateNearestAirbase");
+                    yield return AccessTools.Method(typeof(PhysicalAirbaseOverlay), "UpdateNearestAirbase");
+                }
+
                 public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) {
                     var matcher = new CodeMatcher(instructions);
 

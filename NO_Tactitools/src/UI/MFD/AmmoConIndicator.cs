@@ -4,6 +4,7 @@ using NO_Tactitools.Core;
 using System.Collections.Generic;
 using UnityEngine.UI;
 using TMPro;
+using NuclearOption.PhysicalHUD;
 
 namespace NO_Tactitools.UI.MFD;
 
@@ -16,6 +17,7 @@ class AmmoConIndicatorPlugin {
             Plugin.harmony.PatchAll(typeof(AmmoConIndicatorComponent.OnPlatformStart));
             Plugin.harmony.PatchAll(typeof(AmmoConIndicatorComponent.OnPlatformUpdate));
             Plugin.harmony.PatchAll(typeof(AmmoConIndicatorComponent.OnHUDUnitMarkerUpdatePosition));
+            Plugin.harmony.PatchAll(typeof(AmmoConIndicatorComponent.OnPhysicalHUDMarkerManagerSetupMarkerForUnit));
             Plugin.harmony.PatchAll(typeof(AmmoConIndicatorComponent.OnCombatHUDShowTargetInfo));
 
             var bindings = new BindingHelper.Binding[] {
@@ -58,7 +60,7 @@ class AmmoConIndicatorComponent {
         //markers of tracked targets
         static public HashSet<HUDUnitMarker> trackedMarkers = new ();
         //colors of target markers
-        static public Dictionary<HUDUnitMarker, Color> targetMarkersColors = new ();
+        static public Dictionary<Unit, Color> targetColors = new ();
         //marker of active target (whether it's tracked by missile or not)
         static public HUDUnitMarker activeMarker = null;
 
@@ -108,7 +110,7 @@ class AmmoConIndicatorComponent {
                 var currentCombatHUD = UIBindings.Game.GetCombatHUDComponent();
                 markerLookup = InternalState._markerLookupCache.GetValue(currentCombatHUD);
                 InternalState.trackedMarkers.Clear();
-                InternalState.targetMarkersColors.Clear();
+                InternalState.targetColors.Clear();
                 InternalState.activeMarker = null;
 
                 var aircraft = GameBindings.Player.Aircraft.GetAircraft();
@@ -155,14 +157,14 @@ class AmmoConIndicatorComponent {
                         isTracked ? InternalState.HMDTrackedMarkerColor :
                         (hq != null && target.LineOfSight(position, 1000f) && hq.IsTargetLased(target)) ? InternalState.HMDLasedMarkerColor :
                         InternalState.HMDDefaultMarkerColor;
-                    InternalState.targetMarkersColors[marker] = color;
+                    InternalState.targetColors[target] = color;
                 }
             }
         }
 
         public static void UpdateMarkerColor(HUDUnitMarker marker) {
-            if (InternalState.ColorHMDMarker && InternalState.targetMarkersColors.TryGetValue(marker, out var color))
-                marker.image.color = (Color)color;
+            if (InternalState.ColorHMDMarker && InternalState.targetColors.TryGetValue(marker.unit, out Color color))
+                marker.image.color = color;
         }
     }
 
@@ -187,6 +189,15 @@ class AmmoConIndicatorComponent {
     public static class OnHUDUnitMarkerUpdatePosition {
         static void Postfix(HUDUnitMarker __instance) {
             DisplayEngine.UpdateMarkerColor(__instance);
+        }
+    }
+
+    [HarmonyPatch(typeof(PhysicalHUDMarkerManager), "SetupMarkerForUnit")]
+    public static class OnPhysicalHUDMarkerManagerSetupMarkerForUnit {
+        static void Postfix(ref PhysicalHUDMarkerManager.MarkerInput __result, Unit unit) {
+            if (InternalState.targetColors.TryGetValue(unit, out Color color)) {
+                __result.color = color;
+            }
         }
     }
 

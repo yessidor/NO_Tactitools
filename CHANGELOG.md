@@ -6,6 +6,28 @@
 
 # Changelog
 
+## 0.7.38.0-alpha2
+
+  * Early Missile Warning System (EMWS)
+    + fixed calculation based on `Closest Approach`
+    + replaced `Ignore Z` setting with `Ignore Y`, enable to calculate closest approach in horizontal plane
+    + adapted for physical HUD
+  * HMD Declutter
+    + removed `ShowOutdatedTime` setting
+    + added `TargetableUnitsHMDMarkerScale` setting
+    + adapted for physical HUD
+  * Key Axes
+    + fixed airbrake detent on aircraft with no afterburner
+  * Alternative target selection
+    + adapted for NO 0.35
+  * Advanced Slot Selection
+    + fixed updating info on cockpit weapon display when switching station
+  * UI Ajdustments
+    + adapted airbase overlay-related patches to physical HUD
+    + made hiding objectives work for physical HUD
+
+  Still an alpha version, some components may not work.
+
 ## 0.7.38.0-alpha
 
   * Preliminary and partial refactoring to adapt to **NO 0.35**, expect bugs

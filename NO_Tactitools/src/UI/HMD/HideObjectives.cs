@@ -1,5 +1,6 @@
 using HarmonyLib;
 using UnityEngine.UI;
+using NuclearOption.PhysicalHUD;
 using System.Collections.Generic;
 using NO_Tactitools.Core;
 
@@ -17,6 +18,8 @@ public class HideObjectivesPlugin {
             Plugin.Log($"[HO] Hide Objectives plugin starting !");
             Plugin.harmony.PatchAll(typeof(HideObjectivesComponent.OnAirbaseOverlayDisplayMarkers));
             Plugin.harmony.PatchAll(typeof(HideObjectivesComponent.OnObjectiveOverlayManagerUpdateOverlays));
+            Plugin.harmony.PatchAll(typeof(HideObjectivesComponent.OnPhysicalObjectiveOverlayGetAllPositions));
+            Plugin.harmony.PatchAll(typeof(HideObjectivesComponent.OnPhysicalAirbaseOverlayPositionMarkers));
             initialized = true;
             Plugin.Log($"[HO] Hide Objectives plugin started !");
         }
@@ -41,6 +44,24 @@ class HideObjectivesComponent {
           foreach (ObjectiveOverlay overlay in  ___overlays)
             overlay.HideOverlay();
         }
+      }
+  }
+
+  [HarmonyPatch(typeof(PhysicalObjectiveOverlay), "GetAllPositions")]
+  public class OnPhysicalObjectiveOverlayGetAllPositions {
+      public static void Postfix(List<MissionPosition.PositionResult> __result) {
+          if (UIBindings.Game.GetMapOptionsComponent().showObjectives == false) {
+              __result.Clear();
+          }
+      }
+  }
+
+  [HarmonyPatch(typeof(PhysicalAirbaseOverlay), "PositionMarkers")]
+  public class OnPhysicalAirbaseOverlayPositionMarkers {
+      public static void Postfix(ref bool __result) {
+          if (UIBindings.Game.GetMapOptionsComponent().showObjectives == false) {
+              __result = false;
+          }
       }
   }
 }

@@ -22,6 +22,7 @@ class WeaponSwitcherPlugin {
 
             Plugin.harmony.PatchAll(typeof(WeaponSwitcherComponent.OnWeaponManagerNextWeaponStation));
             Plugin.harmony.PatchAll(typeof(WeaponSwitcherComponent.OnWeaponManagerPreviousWeaponStation));
+            Plugin.harmony.PatchAll(typeof(WeaponSwitcherComponent.OnWeaponManagerSetActiveStation));
 
             var bindings = new BindingHelper.Binding[] {
                 new (typeof(WeaponSwitcherComponent), "SkipEmptyStations", Plugin.WeaponSwitcher.SkipEmptyStations),
@@ -70,6 +71,16 @@ public class WeaponSwitcherComponent {
         public static bool Prefix(WeaponManager __instance, Aircraft ___aircraft) {
             CycleWeaponStation(__instance, ___aircraft, false);
             return false;
+        }
+    }
+
+    private static readonly AccessTools.FieldRef<WeaponManager, Action> onStationChangedRef = AccessTools.FieldRefAccess<WeaponManager, Action>("OnStationChanged");
+
+    [HarmonyPatch(typeof(WeaponManager), "SetActiveStation")]
+    public class OnWeaponManagerSetActiveStation {
+        public static void Postfix(WeaponManager __instance, Aircraft ___aircraft) {
+            var onStationChanged = onStationChangedRef(__instance);
+            onStationChanged?.Invoke();
         }
     }
 }

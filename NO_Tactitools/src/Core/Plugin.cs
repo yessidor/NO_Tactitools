@@ -14,7 +14,7 @@ using NO_Tactitools.UI.MFD;
 using NO_Tactitools.UI.HUD;
 
 namespace NO_Tactitools.Core {
-    [BepInPlugin("com.yessidor.NO_Tactitools-plus", "NOTT-plus", "0.7.37.0")]
+    [BepInPlugin("com.yessidor.NO_Tactitools-plus", "NOTT-plus", "0.7.38.0")]
     public class Plugin : BaseUnityPlugin {
         public static Harmony harmony;
         public class Modifiers {
@@ -103,7 +103,6 @@ namespace NO_Tactitools.Core {
             public static ConfigEntry<float> FriendlyMinimizedMarkerScale;
 
             public static ConfigEntry<float> OutdatedTime;
-            public static ConfigEntry<bool> ShowOutdatedTime;
             public static ConfigEntry<bool> HideOutdatedMarker;
             public static ConfigEntry<bool> SetOutdatedIcon;
             public static ConfigEntry<float> EndOutdatedMarkerOpacity;
@@ -123,6 +122,7 @@ namespace NO_Tactitools.Core {
             public static ConfigEntry<Color> OwnUnitsColor;
             public static ConfigEntry<float> OwnUnitsHMDMarkerScale;
             public static ConfigEntry<float> OwnUnitsMapIconScale;
+            public static ConfigEntry<float> TargetableUnitsHMDMarkerScale;
         };
         public class HUDOptionsPreset {
             public static ConfigEntry<bool> Enabled;
@@ -389,7 +389,7 @@ namespace NO_Tactitools.Core {
                 public ConfigEntry<string> SeekerTypes;
                 public ConfigEntry<float> Angle;
                 public ConfigEntry<float> ClosestApproach;
-                public ConfigEntry<bool> IgnoreZ;
+                public ConfigEntry<bool> IgnoreY;
                 public ConfigEntry<float> Distance;
                 public ConfigEntry<Color> ItemColor;
                 public ConfigEntry<bool> FlashMarker;
@@ -937,14 +937,14 @@ namespace NO_Tactitools.Core {
                     new ConfigurationManagerAttributes { Order = order-- }));
             HMDDeclutter.EnemyMinimizedMarkerScale = Config.Bind("HMD Declutter",
                 "HMD Declutter - Enemy Minimized Marker Scale",
-                6f,
+                1f,
                 new ConfigDescription(
                     "Enemy Minimized Marker Scale.",
                     null,
                     new ConfigurationManagerAttributes { Order = order-- }));
             HMDDeclutter.FriendlyMinimizedMarkerScale = Config.Bind("HMD Declutter",
                 "HMD Declutter - Friendly Minimized Marker Scale",
-                3f,
+                1f,
                 new ConfigDescription(
                     "Friendly Minimized Marker Scale.",
                     null,
@@ -955,13 +955,6 @@ namespace NO_Tactitools.Core {
                 -1.0f,
                 new ConfigDescription(
                     "Base time for outdated marker modifications (in seconds). Set to negative value to disable.",
-                    null,
-                    new ConfigurationManagerAttributes { Order = order-- }));
-            HMDDeclutter.ShowOutdatedTime = Config.Bind("HMD Declutter",
-                "HMD Declutter - Show Outdated Time",
-                false,
-                new ConfigDescription(
-                    "Show time during which a marker was outdated.",
                     null,
                     new ConfigurationManagerAttributes { Order = order-- }));
             HMDDeclutter.HideOutdatedMarker = Config.Bind("HMD Declutter",
@@ -1030,7 +1023,7 @@ namespace NO_Tactitools.Core {
                     new ConfigurationManagerAttributes { Order = order-- }));
             HMDDeclutter.OwnMissilesHMDMarkerScale = Config.Bind("HMD Declutter",
                 "HMD Declutter - Own Missiles Scale",
-                5f,
+                1f,
                 new ConfigDescription(
                     "Scale of HMD markers designating player-owned missiles.",
                     null,
@@ -1073,7 +1066,7 @@ namespace NO_Tactitools.Core {
                     new ConfigurationManagerAttributes { Order = order-- }));
             HMDDeclutter.OwnUnitsHMDMarkerScale = Config.Bind("HMD Declutter",
                 "HMD Declutter - Own Units Scale",
-                5f,
+                1f,
                 new ConfigDescription(
                     "Scale of HMD markers designating player-owned units.",
                     null,
@@ -1083,6 +1076,13 @@ namespace NO_Tactitools.Core {
                 1.2f,
                 new ConfigDescription(
                     "Scale of map icons belonging to player-owned units if HMD markers of these units are maximized.",
+                    null,
+                    new ConfigurationManagerAttributes { Order = order-- }));
+            HMDDeclutter.TargetableUnitsHMDMarkerScale = Config.Bind("HMD Declutter",
+                "HMD Declutter - Targetable Units Scale",
+                1.0f,
+                new ConfigDescription(
+                    "Scale of HMD markers belonging to targetable units if 'Target Filter Preset - Maximize Targetable Markers` is enabled.",
                     null,
                     new ConfigurationManagerAttributes { Order = order-- }));
             // HUD Options Preset settings
@@ -1302,7 +1302,19 @@ namespace NO_Tactitools.Core {
             else {
                 VirtualJoystickExtender.Modes.Add(CreateData(0, name: "Roll", multiplier: new Axes<float> (0f, 1f, 1f), inputMultiplierOnEnter: new Vector3 (0, 1, 1)));
                 VirtualJoystickExtender.Modes.Add(CreateData(1, name: "Yaw", multiplier: new Axes<float> (1f, 1f, 0f), inputMultiplierOnEnter: new Vector3 (0, 1, 1)));
-                VirtualJoystickExtender.Modes.Add(CreateData(2, name: "Roll&Yaw", multiplier: new Axes<float> (0.5f, 1f, 1f), inputMultiplierOnEnter: new Vector3 (0, 1, 1)));
+                VirtualJoystickExtender.Modes.Add(
+                    CreateData(2, name: "Roll&Yaw",
+                        yawAxisMapping: VirtualJoystickExtenderComponent.InputAxis.X,
+                        pitchAxisMapping: VirtualJoystickExtenderComponent.InputAxis.Y,
+                        rollAxisMapping: VirtualJoystickExtenderComponent.InputAxis.X,
+                        multiplier: new Axes<float> (0.3f, 1f, 1f),
+                        //so that when both yaw and roll are mapped to mouse x, yaw authority is greater than roll authority when x is near 0 for precise aiming
+                        //likely also need to bind yaw to mouse wheel in `Key Axes - Yaw Axis` for coarse yaw control
+                        curvature: new Axes<float> (0.1f, 0.3f, 0.3f),
+                        inputMultiplierOnEnter: new Vector3 (0, 1, 1),
+                        dynamicCurvature: new Vector3 (0.2f, 0.2f, 0.2f)
+                    )
+                );
                 VirtualJoystickExtender.NumModes.Value = VirtualJoystickExtender.Modes.Count;
             }
 
@@ -1674,7 +1686,7 @@ namespace NO_Tactitools.Core {
                 0f,
                 new ConfigDescription(
                     "Max distance to select target at, in meters (set to 0 do select targets at any distance). Note that HMD Declutter can set HMD marker draw distance, and units with invisible markers won't be selected.",
-                    new AcceptableValueRange<float>(0.0f, float.PositiveInfinity),
+                    null,
                     new ConfigurationManagerAttributes {
                         Order = order--
                     }));
@@ -2803,8 +2815,8 @@ namespace NO_Tactitools.Core {
                         new ConfigurationManagerAttributes {
                             Order = order--
                         }));
-                missileConfigData.IgnoreZ = Config.Bind("EMWS",
-                    $"EMWS - Entry {i} - Ignore Z",
+                missileConfigData.IgnoreY = Config.Bind("EMWS",
+                    $"EMWS - Entry {i} - Ignore Y",
                     true,
                     new ConfigDescription(
                         "If true, checking for closest approach will be performed in horizontal plane.",

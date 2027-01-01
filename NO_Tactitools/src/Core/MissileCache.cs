@@ -235,6 +235,7 @@ public static class MissileCacheManager {
 }
 
 public static class MissileCacheComponent {
+    //Should include derives missiles (launched by player-owned units
     public static bool IsPlayersMissile(Missile missile) {
         if (UnitRegistry.TryGetPersistentUnit(missile.ownerID, out var missilePersistentUnit) &&
             GameManager.GetLocalPlayer<NuclearOption.Networking.BasePlayer>(out var localPlayer))

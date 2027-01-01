@@ -365,7 +365,7 @@ public class ThrottleKeyAndEncoderAxis : KeyAndEncoderAxis {
         var airbrake = (bool)airbrakeInfo.GetValue(throttleGauge);
         if (regions.Length == 0) {
             if (airbrake)
-                detents[Detents.BrakeDry] = this_.Min + 0.001f;
+                detents[Detents.BrakeDry] = this_.Min + 0.01f;
         }
         else {
             foreach (var region in regions) {
